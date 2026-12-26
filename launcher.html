@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Forest Valley</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;color:#e8e4da;font:15px system-ui,sans-serif;background:#05080a}
+svg{position:fixed;inset:0;width:100%;height:100%}
+main{position:relative;height:100%;box-sizing:border-box;padding:0 8vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px}
+h1{font:300 clamp(34px,6vw,72px) Georgia,serif;letter-spacing:.22em;margin:0}
+p{margin:0;opacity:.75;max-width:420px;line-height:1.5}
+button{font:600 15px system-ui;letter-spacing:.15em;color:#e8e4da;background:#ffffff14;border:1px solid #ffffff33;border-radius:8px;padding:12px 0;width:240px;cursor:pointer}
+button:hover{background:#ffffff2b}
+#play{background:#8c1d16;border-color:#c2483c;font-size:19px}
+#update{background:#8a6416;display:none}
+footer{position:fixed;right:20px;bottom:16px;text-align:right;font-size:12px;opacity:.7;line-height:1.7}
+</style></head><body>
+<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+  <defs><radialGradient id="g"><stop offset="0" stop-color="#ffa23c" stop-opacity=".55"/><stop offset="1" stop-color="#ffa23c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05080a"/><stop offset="1" stop-color="#1d2a33"/></linearGradient></defs>
+  <rect width="1280" height="720" fill="url(#s)"/>
+  <path id="t" fill="#04070800"/>
+  <circle cx="960" cy="330" r="240" fill="url(#g)"/><rect x="956" y="335" width="8" height="385" fill="#020303"/><circle cx="960" cy="330" r="9" fill="#ffc56b"/>
+</svg>
+<main>
+  <h1>FOREST VALLEY</h1>
+  <p>Warning: sudden loud screams, jumpscares and flashing images. Turn your volume down before you play.</p>
+  <button id="play">PLAY</button>
+  <button id="update">RESTART TO UPDATE</button>
+  <button id="quit">QUIT</button>
+  <label><input type="checkbox" id="full" checked> Fullscreen (F11 to switch)</label>
+</main>
+<footer><div id="status"></div><div id="version"></div></footer>
+<script>
+let d='M0 720';for(let x=0;x<=1280;x+=32){const h=480+((x*37)%110);d+=`L${x} ${h+70}L${x+16} ${h-40}L${x+32} ${h+70}`}
+const t=document.getElementById('t');t.setAttribute('d',d+'L1310 720Z');t.setAttribute('fill','#030506');
+const $=id=>document.getElementById(id);
+const show=s=>{$('status').textContent=s.text;$('update').style.display=s.ready?'block':'none';};
+launcher.onStatus(show);
+launcher.info().then(i=>{$('version').textContent='Version '+i.version;show(i.status);});
+$('play').onclick=()=>launcher.play($('full').checked);
+$('quit').onclick=()=>launcher.quit();
+$('update').onclick=()=>launcher.install();
+</script></body></html>

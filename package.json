@@ -1,0 +1,18 @@
+{
+  "name": "forest-valley",
+  "productName": "Forest Valley",
+  "version": "1.0.0",
+  "description": "Forest Valley horror game",
+  "author": "Forest Valley",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "release": "electron-builder --win --publish always" },
+  "dependencies": { "electron-updater": "^6.3.0" },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.0" },
+  "build": {
+    "appId": "com.forestvalley.game",
+    "files": ["main.js", "preload.js", "launcher.html", "game/**"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "artifactName": "ForestValley-Setup-${version}.${ext}" },
+    "publish": { "provider": "github", "releaseType": "release" }
+  }
+}
