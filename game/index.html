@@ -26,9 +26,10 @@ body.play .hud{display:block}
 <body>
 <div id="start"><div class="glass">
   <h1>FOREST VALLEY</h1>
-  <small>WASD move &middot; Shift sprint &middot; Space jump &middot; C crouch<br>F flashlight &middot; Tab settings &middot; Esc pause</small>
+  <small>WASD move &middot; Shift sprint &middot; Space jump &middot; C crouch<br>F flashlight &middot; Esc pause &amp; settings</small>
+  <small>Enter skips the intro</small>
   <div id="go">Growing the forest&hellip;</div>
-  <button id="story">Play the story (Enter skips)</button><small>E use / take &middot; I backpack &middot; 1-6 eat</small>
+  <button id="story" hidden>Play the story (Enter skips)</button><small>E use / take &middot; I backpack &middot; 1-6 eat</small>
 </div></div>
 <div class="hud" id="dot"></div>
 <canvas class="hud glass" id="compass" width="360" height="34"></canvas>
@@ -33344,6 +33345,8 @@ var trailAt = (x, z) => sample(TRAIL, x, z);
 var slopeAt = (x, z) => hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
 var renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 var pixelRatio = min(devicePixelRatio, 1);
+var GFX = { pr: 1, min: 0.6, dist: 1, auto: true };
+var paused = false, pausedAt = 0;
 renderer.setPixelRatio(min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -36297,7 +36300,7 @@ function setDrawer(o) {
   drawer.style.display = o ? "block" : "none";
 }
 startEl.addEventListener("click", () => {
-  if (!viewing) play();
+  if (!viewing) wrecked || playing ? play() : story();
 });
 renderer.domElement.addEventListener("mousedown", () => {
   dragging = true;
@@ -36309,10 +36312,7 @@ renderer.domElement.addEventListener("mousedown", () => {
 addEventListener("mouseup", () => dragging = false);
 document.addEventListener("pointerlockchange", () => {
   locked = !!document.pointerLockElement;
-  if (!locked && playing && !invOpen) {
-    setDrawer(true);
-    for (const k in keys) keys[k] = false;
-  }
+  if (!locked && (playing || cine) && !invOpen) pauseGame();
 });
 addEventListener("mousemove", (e) => {
   if (!playing || !(locked || dragging)) return;
@@ -36459,7 +36459,7 @@ function resize() {
   camera.updateProjectionMatrix();
   vmCam.aspect = camera.aspect;
   vmCam.updateProjectionMatrix();
-  renderer.setPixelRatio(min(devicePixelRatio, 1.25));
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   composer.setPixelRatio(pixelRatio);
   composer.setSize(innerWidth, innerHeight);
@@ -40355,7 +40355,7 @@ function line(id, gap = 60, urgent = false) {
   playVO(id, urgent);
 }
 setInterval(() => {
-  if (!playing || cine || !beast) return;
+  if (paused || !playing || cine || !beast) return;
   const s = AI.state, changed = s !== voPrev, visible = s !== "dormant" && flat(AI.p, pos) < 35 && playerCanSee(AI.p);
   if (AI.hits > voHits) line("hit", 3, true);
   else if (changed && s === "scare") line("scare", 20, true);
@@ -41156,7 +41156,7 @@ function closeGallery() {
   document.body.classList.remove("viewing");
   if (wasPlaying) {
     playing = true;
-    setDrawer(true);
+    pauseGame();
   } else startEl.style.display = "flex";
 }
 openBtn.onclick = (e) => {
@@ -41721,6 +41721,7 @@ function tick(now2) {
     drawGallery(dt);
     return;
   }
+  if (paused) return;
   hours = (hours + dt * 24 / 600 * daySpeed) % 24;
   if (cine) cineStep(dt);
   else if (playing) {
@@ -41743,25 +41744,25 @@ function tick(now2) {
     sc.right = sc.top = ext;
     sc.updateProjectionMatrix();
   }
-  const snap = ext * 2 / 1536 * 4, sx = Math.round((p.x + fwd.x * 25 * ext / 55) / snap) * snap, sz = Math.round((p.z + fwd.z * 25 * ext / 55) / snap) * snap;
+  const snap = ext * 2 / sun.shadow.mapSize.x * 4, sx = Math.round((p.x + fwd.x * 25 * ext / 55) / snap) * snap, sz = Math.round((p.z + fwd.z * 25 * ext / 55) / snap) * snap;
   sun.target.position.set(sx, heightAt(sx, sz), sz);
   sun.position.copy(sun.target.position).addScaledVector(L, 140);
   for (const c of cells) {
-    const d = hypot(c.x - p.x, c.z - p.z), near = d < (c.lod ? 75 : 100);
+    const d = hypot(c.x - p.x, c.z - p.z), near = d < (c.lod ? 75 : 100) * GFX.dist;
     for (const m of c.near) {
       m.visible = near;
       m.castShadow = d < 55;
     }
     for (const m of c.far) {
-      m.visible = !near && d < 420;
+      m.visible = !near && d < 420 * max(GFX.dist, 0.8);
     }
   }
   for (const c of fernCells) {
     const d = hypot(c.x - p.x, c.z - p.z);
-    c.m.visible = d < 65;
+    c.m.visible = d < 65 * GFX.dist;
     c.m.castShadow = d < 28;
   }
-  for (const c of small) c.m.visible = hypot(c.x - p.x, c.z - p.z) < 36;
+  for (const c of small) c.m.visible = hypot(c.x - p.x, c.z - p.z) < 36 * GFX.dist;
   torchQ.slerp(camera.quaternion, 1 - exp(-dt * 9));
   const dir = fwd.set(0, 0, -1).applyQuaternion(torchQ);
   torch.position.set(0.17, -0.13, -0.35).applyQuaternion(camera.quaternion).add(p);
@@ -41820,7 +41821,7 @@ function tick(now2) {
     fpsT = fpsN = 0;
     $("fps").textContent = fps.toFixed(0) + " FPS · scale " + pixelRatio.toFixed(2);
     const old = pixelRatio;
-    if (fps < 50 && pixelRatio <= 0.6) {
+    if (GFX.auto && fps < 50 && pixelRatio <= GFX.min) {
       if (useVol) {
         useVol = false;
         $("volT").checked = false;
@@ -41830,11 +41831,97 @@ function tick(now2) {
         $("reflT").checked = false;
       }
     }
-    if (fps < 50) pixelRatio = max(0.6, pixelRatio - 0.15);
-    else if (fps > 58) pixelRatio = min(min(devicePixelRatio, 1), pixelRatio + 0.05);
+    if (GFX.auto && fps < 50) pixelRatio = max(GFX.min, pixelRatio - 0.15);
+    else if (GFX.auto && fps > 58) pixelRatio = min(GFX.pr, pixelRatio + 0.05);
     if (old !== pixelRatio) resize();
   }
 }
+
+var pauseEl = document.body.appendChild(document.createElement("div"));
+pauseEl.id = "pause";
+pauseEl.innerHTML = '<div class="glass"><h2>PAUSED</h2><button data-a="resume">Resume</button><button data-a="settings">Settings</button><button data-a="restart">Restart</button><div id="gfx" hidden><p>Quality</p><div class="row"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="max">Max</button></div></div></div>';
+var pauseCss = document.head.appendChild(document.createElement("style"));
+pauseCss.textContent = "#pause{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:60;background:#0008}#pause .glass{width:320px;max-height:92vh;overflow:auto;padding:20px 24px;text-align:center}#pause button{display:block;width:100%;margin:8px 0;padding:10px;border-radius:8px;border:1px solid #fff4;background:#fff2;color:inherit;font:inherit;cursor:pointer}#pause .row{display:flex;gap:6px}#pause .row button{padding:8px 0}#pause button.on{background:#ffc46b;color:#222}#pause #drawer{position:static;width:auto;text-align:left}";
+var gfxEl = pauseEl.querySelector("#gfx");
+resetBtn.remove();
+gfxEl.appendChild(drawer);
+function pauseGame() {
+  if (paused || viewing || endUI.style.display === "flex") return;
+  paused = true;
+  pausedAt = performance.now();
+  for (const k in keys) keys[k] = false;
+  dragging = false;
+  gfxEl.hidden = true;
+  setDrawer(false);
+  pauseEl.style.display = "flex";
+  document.exitPointerLock();
+  ac?.suspend();
+}
+function resumeGame() {
+  paused = false;
+  pauseEl.style.display = "none";
+  setDrawer(false);
+  fpsT = fpsN = 0;
+  last = performance.now();
+  ac?.resume();
+  if (playing) lock();
+}
+var PRESETS = {
+  low: { pr: 0.7, min: 0.5, shadow: 512, vol: false, bloom: false, refl: false, grass: false, dist: 0.65, auto: true },
+  medium: { pr: 0.85, min: 0.6, shadow: 1024, vol: false, bloom: true, refl: false, grass: true, dist: 0.85, auto: true },
+  high: { pr: 1, min: 0.6, shadow: 1536, vol: true, bloom: true, refl: true, grass: true, dist: 1, auto: true },
+  max: { pr: 1.5, min: 1, shadow: 2048, vol: true, bloom: true, refl: true, grass: true, dist: 1.3, auto: false }
+};
+function setQuality(name) {
+  const g = PRESETS[name] ? PRESETS[name] : PRESETS.high;
+  if (!PRESETS[name]) name = "high";
+  GFX = { ...g, pr: min(devicePixelRatio, g.pr) };
+  GFX.min = min(GFX.min, GFX.pr);
+  pixelRatio = GFX.pr;
+  for (const [id, on] of [["volT", g.vol], ["bloomT", g.bloom], ["reflT", g.refl], ["grassT", g.grass], ["shadowT", true]]) {
+    $(id).checked = on;
+    $(id).onchange({ target: $(id) });
+  }
+  if (sun.shadow.mapSize.x !== g.shadow) {
+    sun.shadow.mapSize.set(g.shadow, g.shadow);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
+  renderer.shadowMap.needsUpdate = true;
+  resize();
+  pauseEl.querySelectorAll("[data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === name));
+  try {
+    localStorage.setItem("fv-quality", name);
+  } catch (e) {
+  }
+}
+pauseEl.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.q) setQuality(b.dataset.q);
+  else if (b.dataset.a === "resume") resumeGame();
+  else if (b.dataset.a === "restart") location.reload();
+  else if (b.dataset.a === "settings") {
+    gfxEl.hidden = !gfxEl.hidden;
+    setDrawer(!gfxEl.hidden);
+  }
+});
+addEventListener("keydown", (e) => {
+  const toggle = e.code === "Escape" || e.code === "Tab";
+  if (toggle && !viewing && !invOpen && (playing || cine || paused)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (!paused) pauseGame();
+    else if (performance.now() - pausedAt > 300) resumeGame();
+  } else if (paused && !/^F\d/.test(e.code)) e.stopImmediatePropagation();
+}, true);
+var savedQuality = "high";
+try {
+  savedQuality = localStorage.getItem("fv-quality") || "high";
+} catch (e) {
+}
+setQuality(savedQuality);
 window.__game = { quest: () => Q, finale: () => startFinale(), cine: () => cine, gallery, showAsset, openGallery, closeGallery, heightAt, give, eat, story, items, camera, stats: () => ({ health, hunger, inv, prompt: $("prompt").textContent }), teleport, keys, pos, play, setTime: (h) => {
   hours = h;
   daySpeed = 0;
@@ -41857,7 +41944,7 @@ window.__game = { quest: () => Q, finale: () => startFinale(), cine: () => cine,
   }
   requestAnimationFrame(tick);
 renderer.compile(scene, camera);
-$("go").textContent = "CLICK TO EXPLORE";
+$("go").textContent = "CLICK TO PLAY";
 /*! Bundled license information:
 
 three/build/three.module.js:
