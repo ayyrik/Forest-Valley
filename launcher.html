@@ -10,6 +10,9 @@ button{font:600 15px system-ui;letter-spacing:.15em;color:#e8e4da;background:#ff
 button:hover{background:#ffffff2b}
 #play{background:#8c1d16;border-color:#c2483c;font-size:19px}
 #update{background:#8a6416;display:none}
+#opts{display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;z-index:5}
+#opts div{background:#101817;border:1px solid #fff3;border-radius:14px;padding:18px 24px;width:340px;max-height:92vh;overflow:auto}
+#opts label{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:10px}#opts input[type=range]{width:110px}#opts select{background:#1c2624;color:#eee;border-radius:6px;padding:3px}#opts button{width:100%;margin-top:10px}
 footer{position:fixed;right:20px;bottom:16px;text-align:right;font-size:12px;opacity:.7;line-height:1.7}
 </style></head><body>
 <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
@@ -21,12 +24,20 @@ footer{position:fixed;right:20px;bottom:16px;text-align:right;font-size:12px;opa
 </svg>
 <main>
   <h1>FOREST VALLEY</h1>
-  <p>Warning: sudden loud screams, jumpscares and flashing images. Turn your volume down before you play.</p>
+  <p>Warning: sudden loud screams, jumpscares, gore and flashing images. Turn your volume down before you play.</p>
   <button id="play">PLAY</button>
   <button id="update">RESTART TO UPDATE</button>
+  <button id="settings">SETTINGS</button>
   <button id="quit">QUIT</button>
   <label><input type="checkbox" id="full" checked> Fullscreen (F11 to switch)</label>
 </main>
+<section id="opts"><div><h2>SETTINGS</h2>
+<label>Graphics<select id="q"><option value="">Auto</option><option value="potato">Potato</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="max">Max</option></select></label>
+<label>Difficulty<select data-k="diff"><option value="hunted">Hunted</option><option value="nightmare">Nightmare</option></select></label>
+<label>Mouse sensitivity<span><input type="range" data-k="sens" min="0.2" max="3" step="0.05"> <output></output></span></label><label>Volume<span><input type="range" data-k="vol" min="0" max="1" step="0.05"> <output></output></span></label><label>Brightness<span><input type="range" data-k="bright" min="0.7" max="1.8" step="0.05"> <output></output></span></label>
+<label>FPS limit<select data-k="cap"><option value="0">None</option><option value="30">30</option><option value="45">45</option><option value="60">60</option></select></label>
+<label>Gore<input type="checkbox" data-k="gore"></label><label>Uncanny darkness<input type="checkbox" data-k="uncanny"></label><label>Flashes and shaking<input type="checkbox" data-k="flash"></label><label>Show FPS<input type="checkbox" data-k="fps"></label>
+<button id="done">BACK</button></div></section>
 <footer><div id="status"></div><div id="version"></div></footer>
 <script>
 let d='M0 720';for(let x=0;x<=1280;x+=32){const h=480+((x*37)%110);d+=`L${x} ${h+70}L${x+16} ${h-40}L${x+32} ${h+70}`}
@@ -36,6 +47,15 @@ const show=s=>{$('status').textContent=s.text;$('update').style.display=s.ready?
 launcher.onStatus(show);
 launcher.info().then(i=>{$('version').textContent='Version '+i.version;show(i.status);});
 $('play').onclick=()=>launcher.play($('full').checked);
+const set={diff:'hunted',sens:1,vol:1,bright:1,cap:0,gore:true,flash:true,fps:false,uncanny:true};
+try{Object.assign(set,JSON.parse(localStorage.getItem('fv-settings')||'{}'));$('q').value=localStorage.getItem('fv-quality')||'';}catch(e){}
+$('q').onchange=()=>{try{$('q').value?localStorage.setItem('fv-quality',$('q').value):localStorage.removeItem('fv-quality');}catch(e){}};
+for(const el of document.querySelectorAll('[data-k]')){const k=el.dataset.k,c=el.type==='checkbox',out=el.nextElementSibling;
+  const shown=()=>{if(el.type==='range')out.textContent=(+el.value).toFixed(2);};
+  c?el.checked=!!set[k]:el.value=set[k];shown();
+  el.oninput=()=>{set[k]=c?el.checked:typeof set[k]==='number'?+el.value:el.value;shown();try{localStorage.setItem('fv-settings',JSON.stringify(set));}catch(e){}};}
+$('settings').onclick=()=>$('opts').style.display='flex';
+$('done').onclick=()=>$('opts').style.display='none';
 $('quit').onclick=()=>launcher.quit();
 $('update').onclick=()=>launcher.install();
 </script></body></html>
