@@ -1,7 +1,7 @@
 {
   "name": "forest-valley",
   "productName": "Forest Valley",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Forest Valley horror game",
   "author": "Forest Valley",
   "main": "main.js",
